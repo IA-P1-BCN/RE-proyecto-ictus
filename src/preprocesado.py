@@ -67,8 +67,13 @@ def construir_preprocesador():
     ])
 
 
+def preparar_X(df, preprocesador):
+    """DataFrame crudo -> X listo para el modelo. El preprocesador debe venir ya ajustado."""
+    return preprocesador.transform(limpiar(df))
+
+
 if __name__ == "__main__":
-    df = limpiar(cargar_datos())  #ahora pasa por limpiar() antes de dividir_datos()
+    df = limpiar(cargar_datos())  # ahora pasa por limpiar() antes de dividir_datos()
     print(df.shape)
     print(df["gender"].value_counts())
 
@@ -77,8 +82,7 @@ if __name__ == "__main__":
         print(f"{nombre}: {len(y_parte)} filas, {y_parte.mean():.3%} ictus")
 
     preprocesador = construir_preprocesador()
-    X_train_prep = preprocesador.fit_transform(
-        X_train)  # fit solo en train
-    X_val_prep = preprocesador.transform(X_val)  #val solo transform
+    X_train_prep = preprocesador.fit_transform(X_train)  # fit solo en train
+    X_val_prep = preparar_X(X_val, preprocesador)  # val solo transform
     print(X_train_prep.shape, X_val_prep.shape)
     print(preprocesador.get_feature_names_out())
