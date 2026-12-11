@@ -6,8 +6,8 @@ seaborn
 jupyter
 
 # Modelos
-scikit-learn
-imbalanced-learn
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
 tensorflow
 
 # Experimentos
