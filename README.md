@@ -74,7 +74,9 @@ Los números de todos los modelos están en [Comparación de modelos](#comparaci
 
 **Elegimos la regresión logística con `class_weight="balanced"`.** En recall hay **empate**: la red detecta solo 1 ictus menos, una diferencia que no es significativa. Desempata el AUC, que es mejor en la regresión logística (0,904 frente a 0,888). Además da 18 falsas alarmas menos y es más sencilla: sus coeficientes se pueden interpretar.
 
-Con su umbral (0,68), de los 37 ictus de validación detecta 30 y se le escapan 7. A cambio, da 99 falsas alarmas entre 730 pacientes sin ictus: de cada 10 avisos, unos 2 son ictus reales.
+El rival más cercano es el modelo con L2 fuerte: detecta 31 ictus, solo uno más, así que también es un **empate** en recall. Gana el elegido por AUC (0,904 frente a 0,900), aunque muy ajustado.
+
+Con el umbral del modelo elegido (0,68), de los 37 ictus de validación detecta 30 y se le escapan 7. A cambio, da 99 falsas alarmas entre 730 pacientes sin ictus: de cada 10 avisos, unos 2 son ictus reales.
 
 ### Limitaciones
 
