@@ -16,6 +16,8 @@ if __name__ == "__main__":
         order_by=["start_time DESC"],
         max_results=1,
     )
+    if runs.empty:
+        raise SystemExit("No hay experimentos. Ejecuta antes: python -m src.experimentos")
     run_id = runs.loc[0, "run_id"]
 
     for archivo in ["modelo.joblib", "config.json"]:
