@@ -1,0 +1,5 @@
+{
+  "umbral": 0.68,
+  "estrategia": "class_weight + umbral",
+  "C": 1.0
+}
