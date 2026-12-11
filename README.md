@@ -21,6 +21,21 @@
 
 **Aviso:** el dataset indica si el paciente *ha tenido* un ictus, no lo que le pasó después. Es un ejercicio de clasificación, no una predicción de riesgo futuro validada.
 
+## Comparación de modelos
+
+Todos los modelos usan los mismos datos de validación (767 pacientes, 37 ictus) y las mismas métricas. Los experimentos están registrados en MLflow (`src/experimentos.py`).
+
+| Modelo | Umbral | Recall | Ictus detectados | Precisión | Falsas alarmas | F1 | AUC-ROC |
+|---|---|---|---|---|---|---|---|
+| Baseline: regresión logística (LR) | 0,50 | 0,00 | 0/37 | 0,00 | 1 | 0,00 | 0,902 |
+| LR + umbral | 0,09 | 0,81 | 30/37 | 0,22 | 105 | 0,35 | 0,902 |
+| **LR + `class_weight` + umbral** (elegido) | 0,68 | **0,81** | **30/37** | **0,23** | **99** | **0,36** | **0,904** |
+| LR + SMOTE + umbral | 0,71 | 0,76 | 28/37 | 0,24 | 90 | 0,36 | 0,901 |
+| LR + `class_weight` + L2 fuerte + umbral | 0,62 | 0,84 | 31/37 | 0,22 | 107 | 0,35 | 0,900 |
+| Red Keras + `class_weight` + umbral | 0,66 | 0,78 | 29/37 | 0,20 | 117 | 0,32 | 0,888 |
+
+**Conclusión: la red de Keras no mejora a la regresión logística.** Detecta un ictus menos (diferencia no significativa), da 18 falsas alarmas más y es más difícil de interpretar. Es razonable: hay pocos datos y solo 175 ictus en train. Lo que más ayudó fue **ajustar el umbral**: de 0 a 30 ictus detectados.
+
 ## Cómo elegimos el modelo y el umbral
 
 ### Qué priorizamos
@@ -55,10 +70,7 @@ Comparamos los modelos en **validación**, con las mismas métricas (`calcular_m
 
 ### Resultado
 
-| Modelo (validación) | Umbral F2 | Recall | Precisión | Falsas alarmas | AUC-ROC |
-|---|---|---|---|---|---|
-| **Regresión logística + `class_weight`** | 0,68 | **0,81** (30/37) | **0,23** | **99** | **0,904** |
-| Red densa Keras + `class_weight` | 0,66 | 0,78 (29/37) | 0,20 | 117 | 0,888 |
+Los números de todos los modelos están en [Comparación de modelos](#comparación-de-modelos).
 
 **Elegimos la regresión logística con `class_weight="balanced"`.** En recall hay **empate**: la red detecta solo 1 ictus menos, una diferencia que no es significativa. Desempata el AUC, que es mejor en la regresión logística (0,904 frente a 0,888). Además da 18 falsas alarmas menos y es más sencilla: sus coeficientes se pueden interpretar.
 
