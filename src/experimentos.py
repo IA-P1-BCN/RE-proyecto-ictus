@@ -1,13 +1,23 @@
 """Registra en MLflow los experimentos (se ejecuta con: python -m src.experimentos)."""
 import mlflow
+from imblearn.over_sampling import SMOTE
+from imblearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
 
 from src.evaluacion import calcular_metricas, elegir_umbral
-from src.preprocesado import (RAIZ, cargar_datos, construir_preprocesador,
-                              dividir_datos, limpiar)
+from src.preprocesado import (RAIZ, RANDOM_STATE, cargar_datos,
+                              construir_preprocesador, dividir_datos, limpiar)
 
-EXPERIMENTO = "prueba"
+EXPERIMENTO = "ictus"
+
+
+def crear_modelo(smote=False, **opciones):
+    """Pipeline: preprocesador + (SMOTE) + regresión logística con las opciones dadas."""
+    pasos = [("preprocesador", construir_preprocesador())]
+    if smote:
+        pasos.append(("smote", SMOTE(random_state=RANDOM_STATE)))
+    pasos.append(("modelo", LogisticRegression(max_iter=1000, **opciones)))
+    return Pipeline(pasos)
 
 
 def registrar(nombre, modelo, params, datos, ajustar_umbral=True):
@@ -32,8 +42,13 @@ if __name__ == "__main__":
     X_train, X_val, _, y_train, y_val, _ = dividir_datos(limpiar(cargar_datos()))
     datos = (X_train, X_val, y_train, y_val)  # sin test
 
-    modelo = Pipeline([
-        ("preprocesador", construir_preprocesador()),
-        ("modelo", LogisticRegression(max_iter=1000)),
-    ])
-    registrar("Referencia", modelo, {"estrategia": "ninguna"}, datos, ajustar_umbral=False)
+    registrar("1 Referencia", crear_modelo(),
+              {"estrategia": "ninguna", "C": 1.0}, datos, ajustar_umbral=False)
+    registrar("2 Solo umbral", crear_modelo(),
+              {"estrategia": "umbral", "C": 1.0}, datos)
+    registrar("3 class_weight", crear_modelo(class_weight="balanced"),
+              {"estrategia": "class_weight + umbral", "C": 1.0}, datos)
+    registrar("4 SMOTE", crear_modelo(smote=True),
+              {"estrategia": "SMOTE + umbral", "C": 1.0}, datos)
+    registrar("5 class_weight + L2 fuerte", crear_modelo(class_weight="balanced", C=0.01),
+              {"estrategia": "class_weight + umbral", "C": 0.01}, datos)
