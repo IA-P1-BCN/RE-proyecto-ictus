@@ -94,12 +94,16 @@ if __name__ == "__main__":
     )
 
     # 4. Entrenamiento
+    # Los mismos pesos en train y en val: si no, val_loss se calcula sin pesos,
+    # las dos curvas no son comparables y EarlyStopping decide con otra pérdida.
+    pesos = pesos_de_clase(y_train.to_numpy())
+    pesos_val = y_val.map(pesos).to_numpy()
     historia = red.fit(
         X_train_red, y_train.to_numpy(),
-        validation_data=(X_val_red, y_val.to_numpy()),
+        validation_data=(X_val_red, y_val.to_numpy(), pesos_val),
         epochs=EPOCAS_MAX,
         batch_size=TAMANO_LOTE,
-        class_weight=pesos_de_clase(y_train.to_numpy()),
+        class_weight=pesos,
         callbacks=[parada],
         verbose=0,
     )
