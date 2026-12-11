@@ -1,4 +1,8 @@
 """Registra en MLflow los experimentos (se ejecuta con: python -m src.experimentos)."""
+import tempfile
+from pathlib import Path
+
+import joblib
 import mlflow
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline
@@ -32,6 +36,12 @@ def registrar(nombre, modelo, params, datos, ajustar_umbral=True):
     with mlflow.start_run(run_name=nombre):
         mlflow.log_params({**params, "umbral": umbral})
         mlflow.log_metrics(metricas)
+         # paquete: preprocesado + modelo (joblib) y configuración (json)
+        mlflow.log_dict({"umbral": umbral, **params}, "config.json")
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "modelo.joblib"
+            joblib.dump(modelo, ruta)
+            mlflow.log_artifact(ruta)
     print(nombre, "| umbral:", umbral, "| recall:", round(metricas["recall"], 3))
 
 
