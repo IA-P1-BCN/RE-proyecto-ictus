@@ -17,6 +17,7 @@ from src.preprocesado import (RAIZ, RANDOM_STATE, cargar_datos,
                               construir_preprocesador, dividir_datos, limpiar)
 
 N_PARTICIONES = 5
+N_SEMILLAS = 10  # repeticiones de la CV para ver cuánto depende el AUC del split
 RUTA_RESULTADOS = RAIZ / "reportes" / "validacion_cruzada.csv"
 
 # Mismos modelos que en MLflow (src/experimentos.py), cada uno con el umbral
@@ -37,10 +38,10 @@ def crear_modelo(**opciones):
     ])
 
 
-def validar(modelo, umbral, X, y):
+def validar(modelo, umbral, X, y, semilla=RANDOM_STATE):
     """Entrena y evalúa el modelo en cada partición. Devuelve una fila por partición."""
     particiones = StratifiedKFold(n_splits=N_PARTICIONES, shuffle=True,
-                                  random_state=RANDOM_STATE)
+                                  random_state=semilla)
     filas = []
     for i, (idx_entreno, idx_eval) in enumerate(particiones.split(X, y), start=1):
         # clone(): un modelo nuevo sin entrenar en cada partición. El preprocesador
@@ -121,6 +122,18 @@ if __name__ == "__main__":
     print("Con el mismo número de avisos:")
     print(igualados.to_string())
     print(f"Diferencia media: {igualados['L2 - elegido'].mean():+.1f} ictus")
+
+    # ¿Fue suerte el AUC de 0,904 en val? Repetimos la CV del elegido con otras
+    # semillas: cada una reparte a los pacientes de forma distinta.
+    opciones, umbral = MODELOS["class_weight (elegido)"]
+    aucs = np.array([
+        fila["auc_roc"]
+        for semilla in range(N_SEMILLAS)
+        for fila in validar(crear_modelo(**opciones), umbral, X, y, semilla)
+    ])
+    print(f"\nAUC del elegido con {N_SEMILLAS} semillas ({len(aucs)} particiones): "
+          f"{aucs.mean():.3f} ± {aucs.std():.3f} (de {aucs.min():.3f} a {aucs.max():.3f}), "
+          f"{(aucs >= 0.90).mean():.0%} llega a 0,90")
 
     RUTA_RESULTADOS.parent.mkdir(exist_ok=True)
     resultados.drop(columns=["probabilidades", "y_eval"]).round(4).to_csv(
