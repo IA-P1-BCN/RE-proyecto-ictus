@@ -12,6 +12,7 @@ tensorflow
 
 # Experimentos
 mlflow
+optuna
 
 # API
 fastapi
