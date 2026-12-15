@@ -2,6 +2,8 @@
 
 Clasificador que avisa de qué pacientes tienen un riesgo elevado de ictus a partir de datos clínicos básicos (edad, hipertensión, glucosa, IMC...), servido con una API en FastAPI. Proyecto del bootcamp de IA de Factoría F5.
 
+**Tablero del proyecto (Kanban):** [Kanban riesgo de ictus](https://github.com/orgs/IA-P1-BCN/projects/81), con las issues por hitos y su estado.
+
 ## Objetivo
 
 Plantear el modelo como un **cribado**: es preferible revisar a algún paciente de más que dejar pasar un ictus. Por eso la métrica principal es el **recall** de la clase con ictus, que es solo un 4,9 % de los pacientes.
@@ -39,7 +41,11 @@ RE-proyecto-ictus/
 │   ├── experimentos.py      # registra los experimentos en MLflow
 │   └── exportar_modelo.py   # copia el modelo elegido a modelos/
 ├── tests/
+│   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
+│   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
+│   └── test_api.py          # /health, /predict y errores 422 y 503
 ├── .env.example
+├── pytest.ini               # configuración de los tests
 └── requirements.txt
 ```
 
@@ -74,6 +80,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
+| `pytest` | Ejecuta los tests de `tests/` (preprocesado y API). No necesitan el CSV: el único test con datos reales se salta si falta |
 
 El modelo elegido ya está en `modelos/`, así que para usar la API **no hace falta reentrenar**.
 
