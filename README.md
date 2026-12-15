@@ -1,4 +1,134 @@
-# RE-proyecto-ictus
+# RE-proyecto-ictus: predicción de ictus
+
+Clasificador que avisa de qué pacientes tienen un riesgo elevado de ictus a partir de datos clínicos básicos (edad, hipertensión, glucosa, IMC...), servido con una API en FastAPI. Proyecto del bootcamp de IA de Factoría F5.
+
+**Tablero del proyecto (Kanban):** [Kanban riesgo de ictus](https://github.com/orgs/IA-P1-BCN/projects/81), con las issues por hitos y su estado.
+
+## Objetivo
+
+Plantear el modelo como un **cribado**: es preferible revisar a algún paciente de más que dejar pasar un ictus. Por eso la métrica principal es el **recall** de la clase con ictus, que es solo un 4,9 % de los pacientes.
+
+El flujo completo:
+
+1. **Datos y EDA** (`notebooks/01_eda.ipynb`): target, nulos y variables más relacionadas.
+2. **Preprocesado** (`src/preprocesado.py`): split estratificado 70/15/15 y un `ColumnTransformer` que se ajusta solo con train.
+3. **Modelos**: regresión logística (`src/train.py`), estrategias de desbalance (`notebooks/02_desbalance.ipynb`) y red densa en Keras (`src/train_keras.py`).
+4. **Experimentos** en MLflow (`src/experimentos.py`) y elección del modelo y del umbral con una regla fija (ver [Cómo elegimos el modelo y el umbral](#cómo-elegimos-el-modelo-y-el-umbral)).
+5. **API** (`api/app.py`): recibe los datos de un paciente y devuelve si hay riesgo.
+
+**Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. El rendimiento en test se mide una sola vez al final (#12).
+
+## Estructura del repo
+
+```text
+RE-proyecto-ictus/
+├── api/
+│   └── app.py               # API FastAPI: /health y /predict
+├── data/                    # el CSV va aquí (no se sube a Git)
+├── modelos/
+│   ├── modelo.joblib        # Pipeline elegido (preprocesador + modelo)
+│   └── config.json          # umbral del modelo elegido
+├── notebooks/
+│   ├── 01_eda.ipynb         # análisis exploratorio
+│   └── 02_desbalance.ipynb  # estrategias contra el desbalance
+├── reportes/
+│   └── curvas_perdida_keras.png
+├── src/
+│   ├── preprocesado.py      # carga, limpieza, split y ColumnTransformer
+│   ├── evaluacion.py        # métricas y elección del umbral (F2)
+│   ├── train.py             # baseline: regresión logística
+│   ├── train_keras.py       # red densa con EarlyStopping y Dropout
+│   ├── experimentos.py      # registra los experimentos en MLflow
+│   └── exportar_modelo.py   # copia el modelo elegido a modelos/
+├── tests/
+│   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
+│   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
+│   └── test_api.py          # /health, /predict y errores 422 y 503
+├── .env.example
+├── pytest.ini               # configuración de los tests
+└── requirements.txt
+```
+
+## Instalación
+
+Probado con Python 3.12.
+
+```bash
+git clone https://github.com/IA-P1-BCN/RE-proyecto-ictus.git
+cd RE-proyecto-ictus
+python3 -m venv .venv
+source .venv/bin/activate        # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Después:
+
+1. Descarga el CSV de [Kaggle](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset) y guárdalo como `data/healthcare-dataset-stroke-data.csv`. Solo hace falta para entrenar: la API funciona sin él.
+2. (Opcional) Copia `.env.example` a `.env` si quieres cargar el modelo desde otra carpeta (`MODEL_DIR`).
+
+`scikit-learn` e `imbalanced-learn` llevan la versión fijada: el modelo guardado en `modelos/modelo.joblib` solo se puede cargar con las mismas versiones con las que se entrenó.
+
+## Uso
+
+Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para que encuentren el paquete `src`:
+
+| Comando | Qué hace |
+|---|---|
+| `python -m src.preprocesado` | Comprueba la carga y el split (filas y % de ictus en cada parte) |
+| `python -m src.train` | Entrena el baseline y muestra sus métricas en validación |
+| `python -m src.train_keras` | Entrena la red y guarda sus curvas de pérdida en `reportes/` |
+| `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
+| `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
+| `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
+| `pytest` | Ejecuta los tests de `tests/` (preprocesado y API). No necesitan el CSV: el único test con datos reales se salta si falta |
+
+El modelo elegido ya está en `modelos/`, así que para usar la API **no hace falta reentrenar**.
+
+## API
+
+```bash
+uvicorn api.app:app --reload
+```
+
+La documentación interactiva queda en <http://127.0.0.1:8000/docs>: desde ahí se puede probar `/predict` con un ejemplo ya relleno.
+
+| Endpoint | Qué devuelve |
+|---|---|
+| `GET /health` | Si la API está en marcha, si el modelo se ha cargado y el umbral que usa |
+| `POST /predict` | La puntuación de riesgo de un paciente y si supera el umbral |
+
+Ejemplo de petición:
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"gender": "Male", "age": 67, "hypertension": 0, "heart_disease": 1,
+       "ever_married": "Yes", "work_type": "Private", "Residence_type": "Urban",
+       "avg_glucose_level": 228.69, "bmi": 36.6, "smoking_status": "formerly smoked"}'
+```
+
+Respuesta:
+
+```json
+{
+  "puntuacion": 0.7948,
+  "umbral": 0.68,
+  "riesgo": true,
+  "mensaje": "Riesgo elevado: se recomienda revisión médica."
+}
+```
+
+Cómo funciona por dentro:
+
+- Al arrancar, carga una sola vez `modelos/modelo.joblib` (preprocesador y modelo en un mismo Pipeline) y el umbral de `modelos/config.json`.
+- Para cada paciente calcula `predict_proba()` y lo compara con el umbral: `riesgo` es `true` si la puntuación es mayor o igual que 0,68. No usa `predict()`, que cortaría en 0,5.
+- Los campos se validan con Pydantic: un valor fuera de la lista (p. ej. `"gender": "X"`) o un campo que falta devuelve un error **422**. Si no encuentra el modelo, devuelve **503**.
+
+A tener en cuenta:
+
+- **`puntuacion` no es un porcentaje de riesgo real.** El modelo se entrenó con `class_weight="balanced"`, que da más peso a los ictus y sube todas las puntuaciones. Sirve para ordenar pacientes y compararla con el umbral, no para decir «este paciente tiene un 79 % de probabilidad».
+- **Conviene rellenar siempre el `bmi`.** Es opcional, pero si falta, la puntuación sube mucho: en el ejemplo pasa de 0,79 a 0,94. En el dataset, los pacientes sin `bmi` tienen un 19,9 % de ictus frente al 4,3 % del resto, y el modelo ha aprendido que «no tener `bmi`» es una señal de riesgo. No puede distinguir un dato que falta en el historial de un campo que alguien olvidó rellenar.
+- `gender` acepta `"Other"` aunque el modelo no lo vio al entrenar (solo había 1 paciente). El `OneHotEncoder(handle_unknown="ignore")` lo trata como ni `Male` ni `Female`.
 
 ## Datos
 
@@ -87,3 +217,8 @@ Con el umbral del modelo elegido (0,68), de los 37 ictus de validación detecta 
 - **El modelo no es causal:** variables como `ever_married` o `work_type` están ligadas a la edad (ver el EDA). Un coeficiente alto no significa que esa variable cause el ictus.
 
 Detalle de las estrategias de desbalance en `notebooks/02_desbalance.ipynb` (#7) y de la red en `src/train_keras.py` (#6).
+
+## Equipo
+
+- Rita Pereira ([arita-pereira](https://github.com/arita-pereira))
+- Esra ([esrakesken](https://github.com/esrakesken))
