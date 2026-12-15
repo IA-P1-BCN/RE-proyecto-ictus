@@ -35,6 +35,7 @@ RE-proyecto-ictus/
 │   ├── 01_eda.ipynb         # análisis exploratorio
 │   └── 02_desbalance.ipynb  # estrategias contra el desbalance
 ├── reportes/
+│   ├── ajuste_hiperparametros.csv # resultado de cada prueba de Optuna (#15)
 │   ├── curvas_perdida_keras.png
 │   └── validacion_cruzada.csv # métricas por partición (#16)
 ├── src/
@@ -44,7 +45,8 @@ RE-proyecto-ictus/
 │   ├── train_keras.py       # red densa con EarlyStopping y Dropout
 │   ├── experimentos.py      # registra los experimentos en MLflow
 │   ├── exportar_modelo.py   # copia el modelo elegido a modelos/
-│   └── validacion_cruzada.py # validación cruzada de los modelos de sklearn
+│   ├── validacion_cruzada.py # validación cruzada de los modelos de sklearn
+│   └── ajustar_hiperparametros.py # ajuste de C y la regularización con Optuna
 ├── tests/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
@@ -90,6 +92,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
 | `python -m src.validacion_cruzada` | Validación cruzada de los modelos de sklearn; guarda los resultados en `reportes/` |
+| `python -m src.ajustar_hiperparametros` | Ajusta la regresión logística con Optuna; guarda las pruebas en `reportes/` y en MLflow |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
 | `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
 
@@ -284,6 +287,22 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 **3. El L2 detecta más porque avisa a más pacientes, no porque sea mejor modelo.** Con su umbral detecta 2,2 ictus más por partición, pero también da 12 falsas alarmas más (su umbral es más bajo). Si al modelo elegido le damos **el mismo número de avisos** que al L2, la diferencia baja a **1 ictus de media** (0, +1, +1, 0 y +3), y el AUC es prácticamente igual (0,849 frente a 0,852). Los dos modelos ordenan a los pacientes casi igual: la diferencia está en **dónde se pone el umbral**, es decir, en cuántas falsas alarmas aceptamos a cambio de detectar más ictus.
 
 **¿Y nuestra regla?** Aplicada al pie de la letra a estas cifras, ganaría el L2, porque la diferencia es de más de 1 ictus. Pero la regla compara cada modelo con su propio umbral, y aquí la ventaja viene sobre todo de que el L2 avisa a más pacientes. Con el mismo número de avisos, la diferencia es de 1 ictus de media, que cuenta como empate, y el AUC es casi igual. Por eso mantenemos el modelo elegido.
+
+## Ajuste de hiperparámetros
+
+Con Optuna buscamos si otra configuración de la regresión logística mejora el modelo elegido (`src/ajustar_hiperparametros.py`, #15):
+
+- **Qué se ajusta:** `C`, la fuerza de la regularización (de 0,001 a 100), y el tipo (L1 o L2), en 50 pruebas.
+- **Cómo se mide:** AUC medio en validación cruzada de 5 particiones sobre train + val. **El test no entra.** Usamos el AUC porque no depende del umbral.
+- **Regla fijada antes de buscar:** solo cambiamos de modelo si el AUC mejora **0,01 o más**, que es más o menos lo que varía entre particiones.
+- **Confirmación:** el mejor de 50 intentos siempre sale algo favorecido, así que lo comparamos con el modelo actual en otros 10 repartos (50 particiones) de los mismos pacientes.
+
+| Modelo | C | Regularización | AUC-ROC (50 particiones) |
+|---|---|---|---|
+| **Actual** | 1,0 | L2 | 0,850 ± 0,019 |
+| Mejor de Optuna | 0,019 | L2 | 0,852 ± 0,020 |
+
+**Mantenemos el modelo actual:** la mejora es de solo 0,002. En las 50 pruebas, el AUC va de 0,835 a 0,852, así que estos hiperparámetros influyen poco. Para mejorar de verdad harían falta más datos u otras variables. Todas las pruebas están en `reportes/ajuste_hiperparametros.csv`.
 
 ## Equipo
 
