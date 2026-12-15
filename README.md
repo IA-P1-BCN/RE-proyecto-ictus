@@ -4,6 +4,8 @@ Clasificador que avisa de qué pacientes tienen un riesgo elevado de ictus a par
 
 **Tablero del proyecto (Kanban):** [Kanban riesgo de ictus](https://github.com/orgs/IA-P1-BCN/projects/81), con las issues por hitos y su estado.
 
+**API en línea:** <https://ictus-api.onrender.com/docs> (desplegada en Render con el plan gratuito: si lleva un rato sin uso, la primera petición tarda 30-60 segundos en despertarla).
+
 ## Objetivo
 
 Plantear el modelo como un **cribado**: es preferible revisar a algún paciente de más que dejar pasar un ictus. Por eso la métrica principal es el **recall** de la clase con ictus, que es solo un 4,9 % de los pacientes.
@@ -85,6 +87,8 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 El modelo elegido ya está en `modelos/`, así que para usar la API **no hace falta reentrenar**.
 
 ## API
+
+Para probarla sin instalar nada, está desplegada en Render: <https://ictus-api.onrender.com/docs>. En local:
 
 ```bash
 uvicorn api.app:app --reload
