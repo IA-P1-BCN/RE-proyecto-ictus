@@ -40,6 +40,12 @@ def test_auc_no_depende_del_umbral():
     assert auc_05 == auc_095
 
 
+def test_puntuacion_igual_al_umbral_cuenta_como_aviso():
+    # Usamos >= (como la API): un paciente justo en el umbral recibe aviso
+    metricas = calcular_metricas([0, 1], [0.2, 0.68], umbral=0.68)
+    assert metricas["recall"] == 1
+
+
 # ---------- elegir_umbral ----------
 
 def test_umbral_elegido_separa_bien():
