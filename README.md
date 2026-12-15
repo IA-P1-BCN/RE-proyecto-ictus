@@ -245,7 +245,9 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 
 **2. La diferencia de 1 ictus sí es ruido.** El recall del elegido varía ±8 puntos entre particiones (unos 3 ictus). Confirma la regla de la [elección del modelo](#regla-de-elección-del-modelo): diferencias de 1 ictus no son significativas.
 
-**3. El L2 detecta más porque avisa a más pacientes, no porque sea mejor modelo.** Con su umbral detecta 2,2 ictus más por partición, pero también da 12 falsas alarmas más (su umbral es más bajo). Si al modelo elegido le damos **el mismo número de avisos** que al L2, la diferencia baja a **1 ictus de media** (0, +1, +1, 0 y +3), y el AUC es prácticamente igual (0,849 frente a 0,852). Los dos modelos ordenan a los pacientes casi igual: la diferencia está en **dónde se pone el umbral**, es decir, en cuántas falsas alarmas aceptamos a cambio de detectar más ictus. Mantenemos el modelo elegido.
+**3. El L2 detecta más porque avisa a más pacientes, no porque sea mejor modelo.** Con su umbral detecta 2,2 ictus más por partición, pero también da 12 falsas alarmas más (su umbral es más bajo). Si al modelo elegido le damos **el mismo número de avisos** que al L2, la diferencia baja a **1 ictus de media** (0, +1, +1, 0 y +3), y el AUC es prácticamente igual (0,849 frente a 0,852). Los dos modelos ordenan a los pacientes casi igual: la diferencia está en **dónde se pone el umbral**, es decir, en cuántas falsas alarmas aceptamos a cambio de detectar más ictus.
+
+**¿Y nuestra regla?** Aplicada al pie de la letra a estas cifras, ganaría el L2, porque la diferencia es de más de 1 ictus. Pero la regla compara cada modelo con su propio umbral, y aquí la ventaja viene sobre todo de que el L2 avisa a más pacientes. Con el mismo número de avisos, la diferencia es de 1 ictus de media, que cuenta como empate, y el AUC es casi igual. Por eso mantenemos el modelo elegido.
 
 ## Equipo
 
