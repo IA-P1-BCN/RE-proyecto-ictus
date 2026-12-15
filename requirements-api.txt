@@ -1,0 +1,7 @@
+# Solo lo que necesita la API (para la imagen de Docker)
+fastapi
+uvicorn
+pandas
+scikit-learn==1.9.1
+joblib
+python-dotenv
