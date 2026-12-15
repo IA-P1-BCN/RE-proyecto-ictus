@@ -18,7 +18,7 @@ El flujo completo:
 4. **Experimentos** en MLflow (`src/experimentos.py`) y elección del modelo y del umbral con una regla fija (ver [Cómo elegimos el modelo y el umbral](#cómo-elegimos-el-modelo-y-el-umbral)).
 5. **API** (`api/app.py`): recibe los datos de un paciente y devuelve si hay riesgo.
 
-**Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. El rendimiento en test se mide una sola vez al final (#12).
+**Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. Ese split de validación salió algo fácil: en [validación cruzada](#validación-cruzada) el recall medio es 0,63 y el AUC 0,85. El rendimiento en test se mide una sola vez al final (#12).
 
 ## Estructura del repo
 
@@ -34,14 +34,16 @@ RE-proyecto-ictus/
 │   ├── 01_eda.ipynb         # análisis exploratorio
 │   └── 02_desbalance.ipynb  # estrategias contra el desbalance
 ├── reportes/
-│   └── curvas_perdida_keras.png
+│   ├── curvas_perdida_keras.png
+│   └── validacion_cruzada.csv # métricas por partición (#16)
 ├── src/
 │   ├── preprocesado.py      # carga, limpieza, split y ColumnTransformer
 │   ├── evaluacion.py        # métricas y elección del umbral (F2)
 │   ├── train.py             # baseline: regresión logística
 │   ├── train_keras.py       # red densa con EarlyStopping y Dropout
 │   ├── experimentos.py      # registra los experimentos en MLflow
-│   └── exportar_modelo.py   # copia el modelo elegido a modelos/
+│   ├── exportar_modelo.py   # copia el modelo elegido a modelos/
+│   └── validacion_cruzada.py # validación cruzada de los modelos de sklearn
 ├── tests/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
@@ -85,6 +87,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.train_keras` | Entrena la red y guarda sus curvas de pérdida en `reportes/` |
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
+| `python -m src.validacion_cruzada` | Validación cruzada de los modelos de sklearn; guarda los resultados en `reportes/` |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
 | `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
 
@@ -233,11 +236,39 @@ Con el umbral del modelo elegido (0,68), de los 37 ictus de validación detecta 
 
 ### Limitaciones
 
-- **El umbral se elige y se mide en validación**, que además sirve para comparar modelos (y en la red, para el EarlyStopping). Las métricas de validación son algo optimistas.
+- **El umbral se elige y se mide en validación**, que además sirve para comparar modelos (y en la red, para el EarlyStopping). Las métricas de validación son optimistas: en [validación cruzada](#validación-cruzada) el recall baja de 0,81 a 0,63 y el AUC de 0,904 a 0,85.
 - **El rendimiento real se mide una sola vez en test** (#12), con el modelo y el umbral ya fijados. No se cambia nada después de mirar el test.
 - **El modelo no es causal:** variables como `ever_married` o `work_type` están ligadas a la edad (ver el EDA). Un coeficiente alto no significa que esa variable cause el ictus.
 
 Detalle de las estrategias de desbalance en `notebooks/02_desbalance.ipynb` (#7) y de la red en `src/train_keras.py` (#6).
+
+## Validación cruzada
+
+Con solo 37 ictus en validación, un único split puede salir «fácil» o «difícil» por azar. Para medir cuánto varían las métricas, repetimos la evaluación con **validación cruzada estratificada** (`src/validacion_cruzada.py`, #16):
+
+- **Datos:** train + val juntos (4342 pacientes, 212 ictus). **El test no entra.**
+- **5 particiones** con `StratifiedKFold`: cada una tiene unos 42 ictus, un tamaño parecido al de val.
+- En cada partición se entrena un **Pipeline nuevo** (preprocesador + modelo) solo con el resto de datos, así que la mediana y el one-hot no ven la partición que se evalúa.
+- Cada modelo usa **el umbral que ya eligió en validación**, sin reajustarlo: medimos el modelo tal como se usaría.
+- Solo modelos de sklearn: la red ya quedó descartada por la regla, y no entra en un Pipeline.
+
+| Modelo (media ± desviación en 5 particiones) | Umbral | Recall | Ictus detectados (de ~42) | Falsas alarmas | AUC-ROC |
+|---|---|---|---|---|---|
+| Baseline | 0,50 | 0,02 ± 0,02 | 1,0 | 2 | 0,851 ± 0,011 |
+| **`class_weight` (elegido)** | 0,68 | **0,63 ± 0,08** | 26,8 ± 3,3 | 124 ± 7 | **0,849 ± 0,012** |
+| `class_weight` + L2 fuerte | 0,62 | 0,68 ± 0,08 | 29,0 ± 3,2 | 136 ± 8 | 0,852 ± 0,007 |
+
+Resultados por partición en `reportes/validacion_cruzada.csv`.
+
+### Qué aprendemos
+
+**1. Las métricas de validación eran optimistas.** En val, el modelo elegido tenía AUC 0,904 y recall 0,81; en validación cruzada, **AUC 0,85 y recall 0,63** (entre 0,55 y 0,71 según la partición). No es un error ni una fuga: con el split original sale 0,904. Repitiendo la validación cruzada con 10 semillas (50 particiones), el AUC típico es 0,85 y solo un 2 % de las particiones llega a 0,90. Nuestro split de validación salió fácil por azar. **En test (#12) cabe esperar algo parecido a la validación cruzada**, no a la validación.
+
+**2. La diferencia de 1 ictus sí es ruido.** El recall del elegido varía ±8 puntos entre particiones (unos 3 ictus). Confirma la regla de la [elección del modelo](#regla-de-elección-del-modelo): diferencias de 1 ictus no son significativas.
+
+**3. El L2 detecta más porque avisa a más pacientes, no porque sea mejor modelo.** Con su umbral detecta 2,2 ictus más por partición, pero también da 12 falsas alarmas más (su umbral es más bajo). Si al modelo elegido le damos **el mismo número de avisos** que al L2, la diferencia baja a **1 ictus de media** (0, +1, +1, 0 y +3), y el AUC es prácticamente igual (0,849 frente a 0,852). Los dos modelos ordenan a los pacientes casi igual: la diferencia está en **dónde se pone el umbral**, es decir, en cuántas falsas alarmas aceptamos a cambio de detectar más ictus.
+
+**¿Y nuestra regla?** Aplicada al pie de la letra a estas cifras, ganaría el L2, porque la diferencia es de más de 1 ictus. Pero la regla compara cada modelo con su propio umbral, y aquí la ventaja viene sobre todo de que el L2 avisa a más pacientes. Con el mismo número de avisos, la diferencia es de 1 ictus de media, que cuenta como empate, y el AUC es casi igual. Por eso mantenemos el modelo elegido.
 
 ## Equipo
 
