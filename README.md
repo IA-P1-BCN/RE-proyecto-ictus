@@ -44,8 +44,11 @@ RE-proyecto-ictus/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
 │   └── test_api.py          # /health, /predict y errores 422 y 503
+├── .dockerignore            # lo que no entra en la imagen de Docker
 ├── .env.example
+├── Dockerfile               # imagen de la API
 ├── pytest.ini               # configuración de los tests
+├── requirements-api.txt     # dependencias mínimas de la API (para Docker)
 └── requirements.txt
 ```
 
@@ -129,6 +132,19 @@ A tener en cuenta:
 - **`puntuacion` no es un porcentaje de riesgo real.** El modelo se entrenó con `class_weight="balanced"`, que da más peso a los ictus y sube todas las puntuaciones. Sirve para ordenar pacientes y compararla con el umbral, no para decir «este paciente tiene un 79 % de probabilidad».
 - **Conviene rellenar siempre el `bmi`.** Es opcional, pero si falta, la puntuación sube mucho: en el ejemplo pasa de 0,79 a 0,94. En el dataset, los pacientes sin `bmi` tienen un 19,9 % de ictus frente al 4,3 % del resto, y el modelo ha aprendido que «no tener `bmi`» es una señal de riesgo. No puede distinguir un dato que falta en el historial de un campo que alguien olvidó rellenar.
 - `gender` acepta `"Other"` aunque el modelo no lo vio al entrenar (solo había 1 paciente). El `OneHotEncoder(handle_unknown="ignore")` lo trata como ni `Male` ni `Female`.
+
+### Con Docker
+
+También se puede arrancar la API sin instalar Python ni las dependencias, solo con [Docker](https://www.docker.com/):
+
+```bash
+docker build -t ictus-api .
+docker run -p 8000:8000 ictus-api
+```
+
+La API queda en <http://127.0.0.1:8000/docs>, igual que en local, y da las mismas puntuaciones.
+
+La imagen solo lleva lo que usa la API (`src/`, `api/` y `modelos/`) y las dependencias de `requirements-api.txt`, sin TensorFlow ni MLflow: ocupa unos 155 MB comprimida. Incluye `imbalanced-learn` aunque el modelo elegido no use SMOTE, porque todos los modelos se guardaron dentro de un Pipeline de imblearn y sin él no se puede cargar `modelo.joblib`.
 
 ## Datos
 
