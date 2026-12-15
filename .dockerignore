@@ -1,0 +1,12 @@
+# Lo que Docker no necesita para construir la imagen de la API
+.venv
+data
+mlruns
+mlflow.db
+notebooks
+reportes
+tests
+.git
+**/__pycache__
+.env
+notlarim.md
