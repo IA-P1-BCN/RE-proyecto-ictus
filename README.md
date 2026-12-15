@@ -44,6 +44,7 @@ RE-proyecto-ictus/
 │   └── exportar_modelo.py   # copia el modelo elegido a modelos/
 ├── tests/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
+│   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
 │   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
 │   └── test_api.py          # /health, /predict y errores 422 y 503
 ├── .dockerignore            # lo que no entra en la imagen de Docker
@@ -85,7 +86,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
-| `pytest` | Ejecuta los tests de `tests/` (preprocesado y API). No necesitan el CSV: el único test con datos reales se salta si falta |
+| `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
 
 El modelo elegido ya está en `modelos/`, así que para usar la API **no hace falta reentrenar**.
 
