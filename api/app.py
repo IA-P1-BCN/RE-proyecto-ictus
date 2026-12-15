@@ -6,6 +6,8 @@ Ejecutar desde la raíz del repo:
 Carga una sola vez, al arrancar, el paquete del modelo (#9) de MODEL_DIR:
 - modelo.joblib: Pipeline completo (preprocesador + modelo).
 - config.json: umbral de decisión elegido con validación (#10).
+
+Cada predicción se guarda en una base de datos (api/base_datos.py, #19).
 """
 import json
 import os
@@ -19,9 +21,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from api.base_datos import conectar, guardar
 from src.preprocesado import RAIZ, limpiar
 
-load_dotenv()  # lee .env si existe (MODEL_DIR)
+load_dotenv()  # lee .env si existe (MODEL_DIR, DATABASE_URL)
 
 MODEL_DIR = Path(os.getenv("MODEL_DIR", RAIZ / "modelos"))
 if not MODEL_DIR.is_absolute():
@@ -39,13 +42,17 @@ async def lifespan(app: FastAPI):
     if RUTA_MODELO.exists() and RUTA_CONFIG.exists():
         estado["modelo"] = joblib.load(RUTA_MODELO)
         estado["umbral"] = float(json.loads(RUTA_CONFIG.read_text())["umbral"])
+    estado["base_datos"] = conectar()
     yield
+    if estado["base_datos"] is not None:
+        estado["base_datos"].dispose()
     estado.clear()
 
 
 app = FastAPI(
     title="Cribado de riesgo de ictus",
-    description="Ejercicio académico. No es una herramienta médica.",
+    description="Ejercicio académico. No es una herramienta médica. "
+                "Las peticiones se guardan: no introduzcas datos de personas reales.",
     lifespan=lifespan,
 )
 
@@ -110,4 +117,6 @@ def predict(paciente: Paciente):
         if riesgo else
         "Sin riesgo elevado según el modelo."
     )
-    return Prediccion(puntuacion=round(puntuacion, 4), umbral=umbral, riesgo=riesgo, mensaje=mensaje)
+    prediccion = Prediccion(puntuacion=round(puntuacion, 4), umbral=umbral, riesgo=riesgo, mensaje=mensaje)
+    guardar(estado["base_datos"], paciente.model_dump(), prediccion.model_dump(exclude={"mensaje"}))
+    return prediccion

@@ -13,6 +13,14 @@ VALORES = {
 }
 
 
+@pytest.fixture(autouse=True)
+def base_datos_temporal(monkeypatch, tmp_path):
+    """Cada test usa su propia base vacía: nunca escribe en predicciones.db."""
+    url = f"sqlite:///{tmp_path / 'test.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    return url
+
+
 @pytest.fixture
 def df_sintetico():
     """200 pacientes inventados con las mismas columnas que el CSV.

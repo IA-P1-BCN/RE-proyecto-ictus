@@ -25,7 +25,8 @@ El flujo completo:
 ```text
 RE-proyecto-ictus/
 ├── api/
-│   └── app.py               # API FastAPI: /health y /predict
+│   ├── app.py               # API FastAPI: /health y /predict
+│   └── base_datos.py        # guarda cada predicción (SQLAlchemy)
 ├── data/                    # el CSV va aquí (no se sube a Git)
 ├── modelos/
 │   ├── modelo.joblib        # Pipeline elegido (preprocesador + modelo)
@@ -46,7 +47,8 @@ RE-proyecto-ictus/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
 │   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
-│   └── test_api.py          # /health, /predict y errores 422 y 503
+│   ├── test_api.py          # /health, /predict y errores 422 y 503
+│   └── test_base_datos.py   # guardado de las predicciones
 ├── .dockerignore            # lo que no entra en la imagen de Docker
 ├── .env.example
 ├── Dockerfile               # imagen de la API
@@ -137,6 +139,19 @@ A tener en cuenta:
 - **`puntuacion` no es un porcentaje de riesgo real.** El modelo se entrenó con `class_weight="balanced"`, que da más peso a los ictus y sube todas las puntuaciones. Sirve para ordenar pacientes y compararla con el umbral, no para decir «este paciente tiene un 79 % de probabilidad».
 - **Conviene rellenar siempre el `bmi`.** Es opcional, pero si falta, la puntuación sube mucho: en el ejemplo pasa de 0,79 a 0,94. En el dataset, los pacientes sin `bmi` tienen un 19,9 % de ictus frente al 4,3 % del resto, y el modelo ha aprendido que «no tener `bmi`» es una señal de riesgo. No puede distinguir un dato que falta en el historial de un campo que alguien olvidó rellenar.
 - `gender` acepta `"Other"` aunque el modelo no lo vio al entrenar (solo había 1 paciente). El `OneHotEncoder(handle_unknown="ignore")` lo trata como ni `Male` ni `Female`.
+
+### Predicciones guardadas
+
+Cada petición válida a `/predict` se guarda en una base de datos: fecha (UTC), datos del paciente, puntuación, umbral y riesgo. Por defecto es un archivo SQLite, `predicciones.db`, que se crea solo en la raíz del repo y no se sube a Git. Para ver las últimas:
+
+```bash
+sqlite3 -header -column predicciones.db "SELECT id, fecha, age, bmi, puntuacion, riesgo FROM predicciones ORDER BY id DESC LIMIT 5"
+```
+
+- **No introduzcas datos de personas reales**, y menos en la API pública: se guardan, y son datos de salud.
+- Si la base de datos falla, la API responde igualmente: avisa en la consola y esa predicción no se guarda.
+- Se puede usar otra base de datos con la variable `DATABASE_URL` (ver `.env.example`).
+- En Docker, el archivo está dentro del contenedor y se pierde al borrarlo. En el plan gratuito de Render también se pierde cada vez que el servicio se reinicia o se duerme.
 
 ### Con Docker
 
