@@ -267,7 +267,7 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 
 ### Qué aprendemos
 
-**1. Las métricas de validación eran optimistas.** En val, el modelo elegido tenía AUC 0,904 y recall 0,81; en validación cruzada, **AUC 0,85 y recall 0,63** (entre 0,55 y 0,71 según la partición). No es un error ni una fuga: con el split original sale 0,904. Repitiendo la validación cruzada con 10 semillas (50 particiones), el AUC típico es 0,85 y solo un 2 % de las particiones llega a 0,90. Nuestro split de validación salió fácil por azar. **En test (#12) cabe esperar algo parecido a la validación cruzada**, no a la validación.
+**1. Las métricas de validación eran optimistas.** En val, el modelo elegido tenía AUC 0,904 y recall 0,81; en validación cruzada, **AUC 0,85 y recall 0,63** (entre 0,55 y 0,71 según la partición). No es un error ni una fuga: con el split original sale 0,904. Repitiendo la validación cruzada con 10 semillas (50 particiones), el AUC típico es 0,85 y solo un 2 % de las particiones llega a 0,90. Nuestro split de validación salió fácil por azar. **En test (#12) cabe esperar algo parecido a la validación cruzada**, no a la validación. **Así fue:** el AUC en test es 0,835 (ver [Resultados en test](#resultados-en-test)).
 
 **2. La diferencia de 1 ictus sí es ruido.** El recall del elegido varía ±8 puntos entre particiones (unos 3 ictus). Confirma la regla de la [elección del modelo](#regla-de-elección-del-modelo): diferencias de 1 ictus no son significativas.
 
