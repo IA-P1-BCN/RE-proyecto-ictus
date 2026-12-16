@@ -6,6 +6,8 @@ Clasificador que avisa de qué pacientes tienen un riesgo elevado de ictus a par
 
 **API en línea:** <https://ictus-api.onrender.com/docs> (desplegada en Render con el plan gratuito: si lleva un rato sin uso, la primera petición tarda 30-60 segundos en despertarla).
 
+**Presentación:** [docs/presentacion.pdf](docs/presentacion.pdf) (16 diapositivas: problema, datos, modelos, elección, validación cruzada, test, API y limitaciones).
+
 ## Objetivo
 
 Plantear el modelo como un **cribado**: es preferible revisar a algún paciente de más que dejar pasar un ictus. Por eso la métrica principal es el **recall** de la clase con ictus, que es solo un 4,9 % de los pacientes.
@@ -28,6 +30,8 @@ RE-proyecto-ictus/
 │   ├── app.py               # API FastAPI: /health y /predict
 │   └── base_datos.py        # guarda cada predicción (SQLAlchemy)
 ├── data/                    # el CSV va aquí (no se sube a Git)
+├── docs/
+│   └── presentacion.pdf     # presentación del proyecto (#14)
 ├── modelos/
 │   ├── modelo.joblib        # Pipeline elegido (preprocesador + modelo)
 │   └── config.json          # umbral del modelo elegido
