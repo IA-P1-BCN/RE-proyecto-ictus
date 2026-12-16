@@ -309,16 +309,16 @@ De 37 ictus, el modelo **detecta 26 y no detecta 11**. De 730 pacientes sin ictu
 
 ### Variables que más pesan
 
-Coeficientes de la regresión logística (`reportes/coeficientes.csv`). Las numéricas están escaladas: su coeficiente es el efecto de subir una desviación típica.
+Coeficientes de la regresión logística (`reportes/coeficientes.csv`). Las numéricas y el indicador de `bmi` desconocido pasan por el `StandardScaler`: su coeficiente es el efecto de subir una desviación típica. Las binarias (`hypertension`, `heart_disease`) y las categóricas no se escalan, así que **los coeficientes no se pueden comparar directamente entre los dos grupos**.
 
 | Variable | Coeficiente | Lectura |
 |---|---|---|
 | `age` | +1,72 | La más importante con diferencia: el riesgo sube con la edad |
 | `work_type = children` | +0,78 | No significa que ser niño aumente el riesgo: el modelo ya tiene en cuenta la edad y este coeficiente corrige su efecto en los más jóvenes |
 | `hypertension` | +0,54 | Factor de riesgo conocido |
-| `work_type = Never_worked` | −0,33 | Grupo pequeño y joven |
+| `work_type = Never_worked` | −0,33 | Solo 14 pacientes en train: coeficiente poco fiable |
 | `work_type = Self-employed` | −0,32 | Se lee junto con la edad: no significa que trabajar por cuenta propia proteja |
-| `bmi` desconocido | +0,29 | A los pacientes sin BMI les dan más ictus: es un rastro de cómo se recogieron los datos, no un hallazgo médico |
+| `bmi` desconocido | +0,29 (escalado) | Sin escala equivale a **+1,48**, casi el triple que `hypertension`: si falta el BMI, la puntuación sube mucho (en el paciente de ejemplo de la API, de 0,79 a 0,94). Es un rastro de cómo se recogieron los datos, no un hallazgo médico |
 | `smoking_status = never smoked` | −0,27 | Coherente con el tabaco como factor de riesgo |
 | `smoking_status = smokes` | +0,26 | Coherente con el tabaco como factor de riesgo |
 | `heart_disease` | +0,21 | Factor de riesgo conocido |
