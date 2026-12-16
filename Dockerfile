@@ -12,6 +12,11 @@ COPY src/ src/
 COPY api/ api/
 COPY modelos/ modelos/
 
+# La API no se ejecuta como root: si alguien la ataca, tendrá menos permisos.
+# El usuario necesita escribir en /app para crear predicciones.db
+RUN useradd --uid 1000 --no-create-home api && chown api /app
+USER api
+
 EXPOSE 8000
 
 # 0.0.0.0 para que se pueda acceder desde fuera del contenedor
