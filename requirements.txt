@@ -19,6 +19,7 @@ fastapi
 uvicorn
 joblib
 python-dotenv
+sqlalchemy
 
 # Tests
 pytest

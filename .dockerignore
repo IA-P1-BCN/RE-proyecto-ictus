@@ -9,3 +9,4 @@ tests
 .git
 **/__pycache__
 .env
+predicciones.db

@@ -25,7 +25,8 @@ El flujo completo:
 ```text
 RE-proyecto-ictus/
 ├── api/
-│   └── app.py               # API FastAPI: /health y /predict
+│   ├── app.py               # API FastAPI: /health y /predict
+│   └── base_datos.py        # guarda cada predicción (SQLAlchemy)
 ├── data/                    # el CSV va aquí (no se sube a Git)
 ├── modelos/
 │   ├── modelo.joblib        # Pipeline elegido (preprocesador + modelo)
@@ -34,6 +35,7 @@ RE-proyecto-ictus/
 │   ├── 01_eda.ipynb         # análisis exploratorio
 │   └── 02_desbalance.ipynb  # estrategias contra el desbalance
 ├── reportes/
+│   ├── ajuste_hiperparametros.csv # resultado de cada prueba de Optuna (#15)
 │   ├── curvas_perdida_keras.png
 │   ├── validacion_cruzada.csv # métricas por partición (#16)
 │   ├── resultados_test.csv  # métricas en train, val, test y CV (#12)
@@ -47,12 +49,14 @@ RE-proyecto-ictus/
 │   ├── experimentos.py      # registra los experimentos en MLflow
 │   ├── exportar_modelo.py   # copia el modelo elegido a modelos/
 │   ├── validacion_cruzada.py # validación cruzada de los modelos de sklearn
+│   ├── ajustar_hiperparametros.py # ajuste de C y la regularización con Optuna
 │   └── evaluar_test.py      # informe final en test (se ejecuta una sola vez)
 ├── tests/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
 │   ├── test_preprocesado.py # split, fuga de datos y ColumnTransformer
-│   └── test_api.py          # /health, /predict y errores 422 y 503
+│   ├── test_api.py          # /health, /predict y errores 422 y 503
+│   └── test_base_datos.py   # guardado de las predicciones
 ├── .dockerignore            # lo que no entra en la imagen de Docker
 ├── .env.example
 ├── Dockerfile               # imagen de la API
@@ -92,6 +96,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
 | `python -m src.validacion_cruzada` | Validación cruzada de los modelos de sklearn; guarda los resultados en `reportes/` |
+| `python -m src.ajustar_hiperparametros` | Ajusta la regresión logística con Optuna; guarda las pruebas en `reportes/` y en MLflow |
 | `python -m src.evaluar_test` | Informe final en test: métricas, gap, matriz de confusión y coeficientes en `reportes/`. **Ya se ejecutó una vez**: no sirve para elegir nada |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
 | `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
@@ -146,6 +151,19 @@ A tener en cuenta:
 - **Conviene rellenar siempre el `bmi`.** Es opcional, pero si falta, la puntuación sube mucho: en el ejemplo pasa de 0,79 a 0,94. En el dataset, los pacientes sin `bmi` tienen un 19,9 % de ictus frente al 4,3 % del resto, y el modelo ha aprendido que «no tener `bmi`» es una señal de riesgo. No puede distinguir un dato que falta en el historial de un campo que alguien olvidó rellenar.
 - `gender` acepta `"Other"` aunque el modelo no lo vio al entrenar (solo había 1 paciente). El `OneHotEncoder(handle_unknown="ignore")` lo trata como ni `Male` ni `Female`.
 
+### Predicciones guardadas
+
+Cada petición válida a `/predict` se guarda en una base de datos: fecha (UTC), datos del paciente, puntuación, umbral y riesgo. Por defecto es un archivo SQLite, `predicciones.db`, que se crea solo en la raíz del repo y no se sube a Git. Para ver las últimas:
+
+```bash
+sqlite3 -header -column predicciones.db "SELECT id, fecha, age, bmi, puntuacion, riesgo FROM predicciones ORDER BY id DESC LIMIT 5"
+```
+
+- **No introduzcas datos de personas reales**, y menos en la API pública: se guardan, y son datos de salud.
+- Si la base de datos falla, la API responde igualmente: avisa en la consola y esa predicción no se guarda.
+- Se puede usar otra base de datos con la variable `DATABASE_URL` (ver `.env.example`).
+- En Docker, el archivo está dentro del contenedor y se pierde al borrarlo. En el plan gratuito de Render también se pierde cada vez que el servicio se reinicia o se duerme.
+
 ### Con Docker
 
 También se puede arrancar la API sin instalar Python ni las dependencias, solo con [Docker](https://www.docker.com/):
@@ -186,7 +204,7 @@ Todos los modelos usan los mismos datos de validación (767 pacientes, 37 ictus)
 
 | Modelo | Umbral | Recall | Ictus detectados | Precisión | Falsas alarmas | F1 | AUC-ROC |
 |---|---|---|---|---|---|---|---|
-| Baseline: regresión logística (LR) | 0,50 | 0,00 | 0/37 | 0,00 | 1 | 0,00 | 0,902 |
+| Baseline: regresión logística (LR) | 0,50 | 0,00 | 0/37 | 0,00 | 3 | 0,00 | 0,902 |
 | LR + umbral | 0,09 | 0,81 | 30/37 | 0,22 | 105 | 0,35 | 0,902 |
 | **LR + `class_weight` + umbral** (elegido) | 0,68 | **0,81** | **30/37** | **0,23** | **99** | **0,36** | **0,904** |
 | LR + SMOTE + umbral | 0,71 | 0,76 | 28/37 | 0,24 | 90 | 0,36 | 0,901 |
@@ -274,6 +292,22 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 **3. El L2 detecta más porque avisa a más pacientes, no porque sea mejor modelo.** Con su umbral detecta 2,2 ictus más por partición, pero también da 12 falsas alarmas más (su umbral es más bajo). Si al modelo elegido le damos **el mismo número de avisos** que al L2, la diferencia baja a **1 ictus de media** (0, +1, +1, 0 y +3), y el AUC es prácticamente igual (0,849 frente a 0,852). Los dos modelos ordenan a los pacientes casi igual: la diferencia está en **dónde se pone el umbral**, es decir, en cuántas falsas alarmas aceptamos a cambio de detectar más ictus.
 
 **¿Y nuestra regla?** Aplicada al pie de la letra a estas cifras, ganaría el L2, porque la diferencia es de más de 1 ictus. Pero la regla compara cada modelo con su propio umbral, y aquí la ventaja viene sobre todo de que el L2 avisa a más pacientes. Con el mismo número de avisos, la diferencia es de 1 ictus de media, que cuenta como empate, y el AUC es casi igual. Por eso mantenemos el modelo elegido.
+
+## Ajuste de hiperparámetros
+
+Con Optuna buscamos si otra configuración de la regresión logística mejora el modelo elegido (`src/ajustar_hiperparametros.py`, #15):
+
+- **Qué se ajusta:** `C`, la fuerza de la regularización (de 0,001 a 100), y el tipo (L1 o L2), en 50 pruebas.
+- **Cómo se mide:** AUC medio en validación cruzada de 5 particiones sobre train + val. **El test no entra.** Usamos el AUC porque no depende del umbral.
+- **Regla fijada antes de buscar:** solo cambiamos de modelo si el AUC mejora **0,01 o más**, que es más o menos lo que varía entre particiones.
+- **Confirmación:** el mejor de 50 intentos siempre sale algo favorecido, así que lo comparamos con el modelo actual en otros 10 repartos (50 particiones) de los mismos pacientes.
+
+| Modelo | C | Regularización | AUC-ROC (50 particiones) |
+|---|---|---|---|
+| **Actual** | 1,0 | L2 | 0,850 ± 0,019 |
+| Mejor de Optuna | 0,019 | L2 | 0,852 ± 0,020 |
+
+**Mantenemos el modelo actual:** la mejora es de solo 0,002. En las 50 pruebas, el AUC va de 0,835 a 0,852, así que estos hiperparámetros influyen poco. Para mejorar de verdad harían falta más datos u otras variables. Todas las pruebas están en `reportes/ajuste_hiperparametros.csv`.
 
 ## Resultados en test
 
