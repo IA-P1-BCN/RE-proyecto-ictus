@@ -18,7 +18,7 @@ El flujo completo:
 4. **Experimentos** en MLflow (`src/experimentos.py`) y elección del modelo y del umbral con una regla fija (ver [Cómo elegimos el modelo y el umbral](#cómo-elegimos-el-modelo-y-el-umbral)).
 5. **API** (`api/app.py`): recibe los datos de un paciente y devuelve si hay riesgo.
 
-**Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. Ese split de validación salió algo fácil: en [validación cruzada](#validación-cruzada) el recall medio es 0,63 y el AUC 0,85. El rendimiento en test se mide una sola vez al final (#12).
+**Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. Ese split de validación salió algo fácil: en [validación cruzada](#validación-cruzada) el recall medio es 0,63 y el AUC 0,85. **En test** (medido una sola vez) detecta **26 de los 37 ictus** (recall 0,70) con 95 falsas alarmas y AUC 0,835, dentro de lo que anticipaba la validación cruzada. Ver [Resultados en test](#resultados-en-test).
 
 ## Estructura del repo
 
@@ -35,7 +35,10 @@ RE-proyecto-ictus/
 │   └── 02_desbalance.ipynb  # estrategias contra el desbalance
 ├── reportes/
 │   ├── curvas_perdida_keras.png
-│   └── validacion_cruzada.csv # métricas por partición (#16)
+│   ├── validacion_cruzada.csv # métricas por partición (#16)
+│   ├── resultados_test.csv  # métricas en train, val, test y CV (#12)
+│   ├── matriz_confusion_test.png
+│   └── coeficientes.csv     # peso de cada variable en el modelo elegido
 ├── src/
 │   ├── preprocesado.py      # carga, limpieza, split y ColumnTransformer
 │   ├── evaluacion.py        # métricas y elección del umbral (F2)
@@ -43,7 +46,8 @@ RE-proyecto-ictus/
 │   ├── train_keras.py       # red densa con EarlyStopping y Dropout
 │   ├── experimentos.py      # registra los experimentos en MLflow
 │   ├── exportar_modelo.py   # copia el modelo elegido a modelos/
-│   └── validacion_cruzada.py # validación cruzada de los modelos de sklearn
+│   ├── validacion_cruzada.py # validación cruzada de los modelos de sklearn
+│   └── evaluar_test.py      # informe final en test (se ejecuta una sola vez)
 ├── tests/
 │   ├── conftest.py          # datos sintéticos compartidos (no necesitan el CSV)
 │   ├── test_evaluacion.py   # métricas y elección del umbral (F2)
@@ -88,6 +92,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.experimentos` | Registra los 6 experimentos en MLflow (`mlflow.db`) |
 | `python -m src.exportar_modelo` | Copia el modelo elegido y su umbral de MLflow a `modelos/` |
 | `python -m src.validacion_cruzada` | Validación cruzada de los modelos de sklearn; guarda los resultados en `reportes/` |
+| `python -m src.evaluar_test` | Informe final en test: métricas, gap, matriz de confusión y coeficientes en `reportes/`. **Ya se ejecutó una vez**: no sirve para elegir nada |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
 | `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
 
@@ -237,7 +242,7 @@ Con el umbral del modelo elegido (0,68), de los 37 ictus de validación detecta 
 ### Limitaciones
 
 - **El umbral se elige y se mide en validación**, que además sirve para comparar modelos (y en la red, para el EarlyStopping). Las métricas de validación son optimistas: en [validación cruzada](#validación-cruzada) el recall baja de 0,81 a 0,63 y el AUC de 0,904 a 0,85.
-- **El rendimiento real se mide una sola vez en test** (#12), con el modelo y el umbral ya fijados. No se cambia nada después de mirar el test.
+- **El rendimiento real se mide una sola vez en test** (#12), con el modelo y el umbral ya fijados. No se cambia nada después de mirar el test. Ver [Resultados en test](#resultados-en-test).
 - **El modelo no es causal:** variables como `ever_married` o `work_type` están ligadas a la edad (ver el EDA). Un coeficiente alto no significa que esa variable cause el ictus.
 
 Detalle de las estrategias de desbalance en `notebooks/02_desbalance.ipynb` (#7) y de la red en `src/train_keras.py` (#6).
@@ -262,7 +267,7 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 
 ### Qué aprendemos
 
-**1. Las métricas de validación eran optimistas.** En val, el modelo elegido tenía AUC 0,904 y recall 0,81; en validación cruzada, **AUC 0,85 y recall 0,63** (entre 0,55 y 0,71 según la partición). No es un error ni una fuga: con el split original sale 0,904. Repitiendo la validación cruzada con 10 semillas (50 particiones), el AUC típico es 0,85 y solo un 2 % de las particiones llega a 0,90. Nuestro split de validación salió fácil por azar. **En test (#12) cabe esperar algo parecido a la validación cruzada**, no a la validación.
+**1. Las métricas de validación eran optimistas.** En val, el modelo elegido tenía AUC 0,904 y recall 0,81; en validación cruzada, **AUC 0,85 y recall 0,63** (entre 0,55 y 0,71 según la partición). No es un error ni una fuga: con el split original sale 0,904. Repitiendo la validación cruzada con 10 semillas (50 particiones), el AUC típico es 0,85 y solo un 2 % de las particiones llega a 0,90. Nuestro split de validación salió fácil por azar. **En test (#12) cabe esperar algo parecido a la validación cruzada**, no a la validación. **Así fue:** el AUC en test es 0,835 (ver [Resultados en test](#resultados-en-test)).
 
 **2. La diferencia de 1 ictus sí es ruido.** El recall del elegido varía ±8 puntos entre particiones (unos 3 ictus). Confirma la regla de la [elección del modelo](#regla-de-elección-del-modelo): diferencias de 1 ictus no son significativas.
 
@@ -270,7 +275,57 @@ Resultados por partición en `reportes/validacion_cruzada.csv`.
 
 **¿Y nuestra regla?** Aplicada al pie de la letra a estas cifras, ganaría el L2, porque la diferencia es de más de 1 ictus. Pero la regla compara cada modelo con su propio umbral, y aquí la ventaja viene sobre todo de que el L2 avisa a más pacientes. Con el mismo número de avisos, la diferencia es de 1 ictus de media, que cuenta como empate, y el AUC es casi igual. Por eso mantenemos el modelo elegido.
 
+## Resultados en test
+
+El test (767 pacientes, 37 ictus) se apartó al principio y se usó **una sola vez**, con el modelo y el umbral (0,68) ya fijados (`src/evaluar_test.py`, #12). Después de verlo no se ha cambiado nada.
+
+| Conjunto | Recall | Precisión | F1 | AUC-ROC | Ictus detectados | Falsas alarmas |
+|---|---|---|---|---|---|---|
+| Train | 0,64 | 0,17 | 0,27 | 0,851 | 112 de 175 | 537 de 3400 |
+| Val | 0,81 | 0,23 | 0,36 | 0,904 | 30 de 37 | 99 de 730 |
+| **Test** | **0,70** | **0,21** | **0,33** | **0,835** | **26 de 37** | **95 de 730** |
+| Validación cruzada (esperado) | 0,63 ± 0,08 | 0,18 | 0,28 | 0,85 ± 0,01 | — | — |
+
+Detalle en `reportes/resultados_test.csv`.
+
+### Matriz de confusión en test
+
+![Matriz de confusión en test](reportes/matriz_confusion_test.png)
+
+De 37 ictus, el modelo **detecta 26 y no detecta 11**. De 730 pacientes sin ictus, da **95 falsas alarmas**: más o menos 1 de cada 5 avisos es un ictus real. Para un cribado es un intercambio aceptable (ver [Qué priorizamos](#qué-priorizamos)): un aviso lleva a una revisión médica, un ictus no detectado no.
+
+### Gap train-test
+
+| Métrica | Train − test | Validación cruzada − test |
+|---|---|---|
+| Recall | −6,3 puntos | −7,1 puntos |
+| Precisión | −4,2 puntos | −3,7 puntos |
+| F1 | −5,7 puntos | −5,2 puntos |
+| AUC-ROC | +1,6 puntos | +1,5 puntos |
+
+- **No hay sobreajuste.** En AUC, que no depende del umbral, el gap es de solo 1,6 puntos. En recall y F1 supera los 5 puntos, pero **al revés**: el test sale *mejor* que el train. Un modelo que memoriza haría lo contrario.
+- **Es ruido por los pocos positivos.** Con 37 ictus, cada ictus son 2,7 puntos de recall: 26 detectados en lugar de los ~23 esperados ya explica la diferencia. El recall de test (0,70) queda dentro del rango de la validación cruzada (0,55–0,71).
+- **La validación cruzada acertó.** Esperábamos un AUC de 0,85 y no el 0,904 de validación; el test da 0,835. La cifra realista para este modelo es la de la validación cruzada y el test, no la de validación.
+
+### Variables que más pesan
+
+Coeficientes de la regresión logística (`reportes/coeficientes.csv`). Las numéricas y el indicador de `bmi` desconocido pasan por el `StandardScaler`: su coeficiente es el efecto de subir una desviación típica. Las binarias (`hypertension`, `heart_disease`) y las categóricas no se escalan, así que **los coeficientes no se pueden comparar directamente entre los dos grupos**.
+
+| Variable | Coeficiente | Lectura |
+|---|---|---|
+| `age` | +1,72 | La más importante con diferencia: el riesgo sube con la edad |
+| `work_type = children` | +0,78 | No significa que ser niño aumente el riesgo: el modelo ya tiene en cuenta la edad y este coeficiente corrige su efecto en los más jóvenes |
+| `hypertension` | +0,54 | Factor de riesgo conocido |
+| `work_type = Never_worked` | −0,33 | Solo 14 pacientes en train: coeficiente poco fiable |
+| `work_type = Self-employed` | −0,32 | Se lee junto con la edad: no significa que trabajar por cuenta propia proteja |
+| `bmi` desconocido | +0,29 (escalado) | Sin escala equivale a **+1,48**, casi el triple que `hypertension`: si falta el BMI, la puntuación sube mucho (en el paciente de ejemplo de la API, de 0,79 a 0,94). Es un rastro de cómo se recogieron los datos, no un hallazgo médico |
+| `smoking_status = never smoked` | −0,27 | Coherente con el tabaco como factor de riesgo |
+| `smoking_status = smokes` | +0,26 | Coherente con el tabaco como factor de riesgo |
+| `heart_disease` | +0,21 | Factor de riesgo conocido |
+
+Como ya dijimos en las [limitaciones](#limitaciones), **el modelo no es causal**: los coeficientes indican qué variables usa para ordenar a los pacientes, no qué causa el ictus.
+
 ## Equipo
 
 - Rita Pereira ([arita-pereira](https://github.com/arita-pereira))
-- Esra ([esrakesken](https://github.com/esrakesken))
+- Esra Kesken ([esrakesken](https://github.com/esrakesken))

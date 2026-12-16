@@ -1,0 +1,22 @@
+variable,coeficiente
+num__age,1.7199381925281496
+cat__work_type_children,0.7801691333289541
+bin__hypertension,0.5413080752804835
+cat__work_type_Never_worked,-0.33278689833299224
+cat__work_type_Self-employed,-0.31850710409084254
+num__missingindicator_bmi,0.29070261500683336
+cat__smoking_status_never smoked,-0.26751318749655173
+cat__smoking_status_smokes,0.2549952678153482
+bin__heart_disease,0.2142968939485529
+cat__smoking_status_Unknown,-0.20985692837693737
+cat__work_type_Private,-0.2037597086472428
+num__avg_glucose_level,0.166962644875569
+cat__Residence_type_Rural,-0.14006229816702478
+num__bmi,0.12846029308555515
+cat__ever_married_No,-0.12319197092495957
+cat__gender_Male,-0.12083166811028807
+cat__work_type_Govt_job,-0.10967701005870124
+cat__gender_Female,-0.0637299196905569
+cat__ever_married_Yes,-0.06136961687591428
+cat__Residence_type_Urban,-0.04449928963378846
+cat__smoking_status_formerly smoked,0.03781326025731736
