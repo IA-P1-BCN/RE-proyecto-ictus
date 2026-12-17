@@ -1,0 +1,26 @@
+# Datos y EDA
+pandas
+numpy
+matplotlib
+seaborn
+jupyter
+
+# Modelos
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2
+tensorflow
+
+# Experimentos
+mlflow
+optuna
+
+# API
+fastapi
+uvicorn
+joblib
+python-dotenv
+sqlalchemy
+
+# Tests
+pytest
+httpx

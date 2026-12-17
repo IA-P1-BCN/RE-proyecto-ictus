@@ -1,0 +1,16 @@
+modelo,umbral,particion,recall,precision,f1,auc_roc,ictus_detectados,ictus_total,falsas_alarmas,avisos
+"Baseline (umbral 0,5)",0.5,1,0.0,0.0,0.0,0.8317,0,43,0,0
+"Baseline (umbral 0,5)",0.5,2,0.0,0.0,0.0,0.8564,0,43,1,1
+"Baseline (umbral 0,5)",0.5,3,0.0476,1.0,0.0909,0.8575,2,42,0,2
+"Baseline (umbral 0,5)",0.5,4,0.0476,0.1818,0.0755,0.8513,2,42,9,11
+"Baseline (umbral 0,5)",0.5,5,0.0238,0.5,0.0455,0.8572,1,42,1,2
+class_weight (elegido),0.68,1,0.5581,0.16,0.2487,0.8287,24,43,126,150
+class_weight (elegido),0.68,2,0.6977,0.1911,0.3,0.8569,30,43,127,157
+class_weight (elegido),0.68,3,0.5476,0.1679,0.257,0.8519,23,42,114,137
+class_weight (elegido),0.68,4,0.6429,0.1688,0.2673,0.8504,27,42,133,160
+class_weight (elegido),0.68,5,0.7143,0.2,0.3125,0.8596,30,42,120,150
+class_weight + L2 fuerte,0.62,1,0.6279,0.1646,0.2609,0.8442,27,43,137,164
+class_weight + L2 fuerte,0.62,2,0.7442,0.1808,0.2909,0.8567,32,43,145,177
+class_weight + L2 fuerte,0.62,3,0.619,0.1722,0.2694,0.8541,26,42,125,151
+class_weight + L2 fuerte,0.62,4,0.6429,0.1617,0.2584,0.8453,27,42,140,167
+class_weight + L2 fuerte,0.62,5,0.7857,0.2012,0.3204,0.8599,33,42,131,164

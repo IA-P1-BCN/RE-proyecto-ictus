@@ -1,0 +1,11 @@
+# Solo lo que necesita la API (para la imagen de Docker)
+# Versiones fijadas para que la imagen sea siempre igual a nuestro entorno
+fastapi==0.166.0
+uvicorn==0.56.0
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1
+imbalanced-learn==0.14.2  # el modelo se guardó dentro de un Pipeline de imblearn
+joblib==1.6.0
+python-dotenv==1.2.4
+sqlalchemy==2.1.10  # guarda las predicciones
