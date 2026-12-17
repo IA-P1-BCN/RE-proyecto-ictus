@@ -103,7 +103,7 @@ Todos los scripts se ejecutan **desde la raíz del repo** con `python -m`, para 
 | `python -m src.ajustar_hiperparametros` | Ajusta la regresión logística con Optuna; guarda las pruebas en `reportes/` y en MLflow |
 | `python -m src.evaluar_test` | Informe final en test: métricas, gap, matriz de confusión y coeficientes en `reportes/`. **Ya se ejecutó una vez**: no sirve para elegir nada |
 | `mlflow ui --backend-store-uri sqlite:///mlflow.db` | Abre MLflow en <http://127.0.0.1:5000> para comparar los experimentos |
-| `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación y API). No necesitan el CSV: el único test con datos reales se salta si falta |
+| `pytest` | Ejecuta los tests de `tests/` (preprocesado, evaluación, API y base de datos). No necesitan el CSV: el único test con datos reales se salta si falta |
 
 El modelo elegido ya está en `modelos/`, así que para usar la API **no hace falta reentrenar**.
 
@@ -215,9 +215,31 @@ Todos los modelos usan los mismos datos de validación (767 pacientes, 37 ictus)
 | LR + `class_weight` + L2 fuerte + umbral | 0,62 | 0,84 | 31/37 | 0,22 | 107 | 0,35 | 0,900 |
 | Red Keras + `class_weight` + umbral | 0,66 | 0,78 | 29/37 | 0,20 | 117 | 0,32 | 0,888 |
 
-**Conclusión: la red de Keras no mejora a la regresión logística.** Detecta un ictus menos (diferencia no significativa), da 18 falsas alarmas más y es más difícil de interpretar. Es razonable: hay pocos datos y solo 175 ictus en train. Lo que más ayudó fue **ajustar el umbral**: de 0 a 30 ictus detectados.
+**Conclusión: la red de Keras no mejora a la regresión logística** (detalle en [Red densa en Keras](#red-densa-en-keras)). Detecta un ictus menos (diferencia no significativa), da 18 falsas alarmas más y es más difícil de interpretar. Es razonable: hay pocos datos y solo 175 ictus en train. Lo que más ayudó fue **ajustar el umbral**: de 0 a 30 ictus detectados.
 
 El criterio para elegir el modelo está en [Cómo elegimos el modelo y el umbral](#cómo-elegimos-el-modelo-y-el-umbral).
+
+## Red densa en Keras
+
+La red (`src/train_keras.py`, #6) usa el mismo split y el mismo preprocesado que la regresión logística.
+
+**Arquitectura:** 21 entradas, dos capas ocultas (32 y 16 neuronas, ReLU) y una salida sigmoide. Es pequeña a propósito: con solo 175 ictus en train, una red más grande los memorizaría con facilidad.
+
+### Cómo controlamos el sobreajuste
+
+- **Dropout 0,3** después de cada capa oculta: en cada paso del entrenamiento apaga al azar el 30 % de las neuronas, para que la red no dependa de unas pocas.
+- **EarlyStopping** sobre la pérdida de validación, con paciencia 15: si pasan 15 épocas sin mejorar, para y recupera los pesos de la mejor época.
+- **`class_weight="balanced"`** para el desbalance. Aplicamos los mismos pesos en validación: sin ellos, las dos curvas no serían comparables.
+
+![Curvas de pérdida de la red en train y validación](reportes/curvas_perdida_keras.png)
+
+**Cómo se leen las curvas:**
+
+- La pérdida de validación baja rápido al principio y casi se estanca a partir de la época 20. El mínimo está en la **época 48**.
+- Después empieza a subir un poco mientras la de train sigue bajando: es el inicio del sobreajuste. El EarlyStopping para en la **época 63** y se queda con los pesos de la 48.
+- La pérdida de train queda por encima de la de validación casi todo el tiempo. Es normal con Dropout, que solo actúa al entrenar, y además nuestro split de validación salió fácil (ver [Validación cruzada](#validación-cruzada)).
+
+**Límite:** no ajustamos los hiperparámetros de la red (capas, neuronas, Dropout o tasa de aprendizaje). La búsqueda con Optuna se hizo solo con la regresión logística, el modelo elegido. Por eso la conclusión es que **esta** red no mejora a la regresión logística, no que ninguna red pueda hacerlo.
 
 ## Cómo elegimos el modelo y el umbral
 
@@ -239,7 +261,7 @@ Un modelo da una probabilidad de ictus, y el umbral decide a partir de qué prob
 - La F2 combina recall y precisión, pero da **más peso al recall** que la F1. Encaja con un cribado: preferimos alguna falsa alarma más a un ictus sin detectar.
 - No fijamos el umbral «a mano» para llegar a un recall concreto: la F2 evita bajar el umbral hasta avisar a casi todos, porque entonces la precisión se hunde y la F2 también baja.
 - El umbral depende del modelo: cada modelo tiene el suyo y **se vuelve a elegir si el modelo se reentrena**.
-- La API no usará `predict()` (que corta en 0,5): usará `predict_proba()` y comparará con el umbral guardado en `config.json` (#9, #11).
+- La API no usa `predict()` (que corta en 0,5): usa `predict_proba()` y compara con el umbral guardado en `config.json` (#9, #11).
 
 ### Regla de elección del modelo
 
