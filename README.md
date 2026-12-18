@@ -19,6 +19,7 @@ El flujo completo:
 3. **Modelos**: regresión logística (`src/train.py`), estrategias de desbalance (`notebooks/02_desbalance.ipynb`) y red densa en Keras (`src/train_keras.py`).
 4. **Experimentos** en MLflow (`src/experimentos.py`) y elección del modelo y del umbral con una regla fija (ver [Cómo elegimos el modelo y el umbral](#cómo-elegimos-el-modelo-y-el-umbral)).
 5. **API** (`api/app.py`): recibe los datos de un paciente y devuelve si hay riesgo.
+6. **Interfaz** (`dashboard/app.py`): formulario en Streamlit que llama a la API (ver [Interfaz](#interfaz)).
 
 **Resultado:** regresión logística con `class_weight="balanced"` y umbral 0,68. En validación detecta **30 de los 37 ictus** (recall 0,81), con 99 falsas alarmas entre 730 pacientes sin ictus. Ese split de validación salió algo fácil: en [validación cruzada](#validación-cruzada) el recall medio es 0,63 y el AUC 0,85. **En test** (medido una sola vez) detecta **26 de los 37 ictus** (recall 0,70) con 95 falsas alarmas y AUC 0,835, dentro de lo que anticipaba la validación cruzada. Ver [Resultados en test](#resultados-en-test).
 
@@ -29,6 +30,8 @@ RE-proyecto-ictus/
 ├── api/
 │   ├── app.py               # API FastAPI: /health y /predict
 │   └── base_datos.py        # guarda cada predicción (SQLAlchemy)
+├── dashboard/
+│   └── app.py               # interfaz en Streamlit que llama a la API
 ├── data/                    # el CSV va aquí (no se sube a Git)
 ├── docs/
 │   └── presentacion.pdf     # presentación del proyecto (#14)
@@ -180,6 +183,37 @@ docker run -p 8000:8000 ictus-api
 La API queda en <http://127.0.0.1:8000/docs>, igual que en local, y da las mismas puntuaciones.
 
 La imagen solo lleva lo que usa la API (`src/`, `api/` y `modelos/`) y las dependencias de `requirements-api.txt`, sin TensorFlow ni MLflow: ocupa unos 155 MB comprimida. Incluye `imbalanced-learn` aunque el modelo elegido no use SMOTE, porque todos los modelos se guardaron dentro de un Pipeline de imblearn y sin él no se puede cargar `modelo.joblib`.
+
+## Interfaz
+
+Un formulario en Streamlit para probar el modelo sin escribir JSON: se rellenan los datos del paciente y muestra si hay riesgo, la puntuación y el umbral. Necesita la API en marcha, así que se arranca en dos terminales desde la raíz del repo:
+
+```bash
+uvicorn api.app:app --reload        # terminal 1: la API
+streamlit run dashboard/app.py      # terminal 2: la interfaz
+```
+
+La interfaz se abre en <http://localhost:8501>. Para usar la API de Render en lugar de la local, sin arrancar nada más:
+
+```bash
+API_URL=https://ictus-api.onrender.com streamlit run dashboard/app.py
+```
+
+`API_URL` también se puede poner en `.env` (ver `.env.example`). Si la API de Render estaba dormida, la primera consulta tarda hasta un minuto.
+
+Cómo funciona por dentro:
+
+- **Streamlit no carga el modelo**: solo pinta el formulario y envía los datos a `POST /predict`. La API sigue siendo la única que valida los datos, aplica el umbral y guarda la predicción, así que la interfaz y la API siempre dan el mismo resultado.
+- El formulario muestra las opciones en español y las traduce a los valores del CSV original que espera la API (`"Autónomo/a"` → `"Self-employed"`).
+- Solo envía la petición al pulsar **Calcular riesgo**, no con cada cambio en un campo: cada envío es una fila nueva en la base de datos.
+- Si la API no responde o devuelve un error (422, 503), lo muestra en pantalla con el motivo.
+
+A tener en cuenta:
+
+- Muestra la puntuación al lado del umbral, **no como porcentaje**, por el mismo motivo que en la API: no es una probabilidad real de ictus.
+- La casilla «No se conoce el IMC» envía `bmi` vacío. Úsala solo si de verdad falta el dato: como se explica en [API](#api), la puntuación sube mucho sin él.
+- Las consultas se guardan igual que las de la API: **no introduzcas datos de personas reales**.
+- No está en la imagen de Docker, que solo lleva la API. Para una demo basta con apuntar `API_URL` a la API de Render o a la del contenedor.
 
 ## Datos
 
