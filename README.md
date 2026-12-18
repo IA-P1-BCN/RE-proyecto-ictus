@@ -191,6 +191,8 @@ La imagen solo lleva lo que usa la API (`src/`, `api/` y `modelos/`) y las depen
 
 Un formulario en Streamlit para probar el modelo sin escribir JSON: se rellenan los datos del paciente y muestra si hay riesgo, la puntuación y el umbral.
 
+La API y la interfaz son dos servicios separados: la API está en Render y la interfaz en Streamlit Community Cloud, que solo le envía los datos. Desplegar la interfaz no requiere tocar Render.
+
 Para probarla sin instalar nada, está desplegada en Streamlit Community Cloud: <https://re-proyecto-ictus.streamlit.app/>. Usa la API de Render, configurada con `API_URL` en los *Secrets* de la app, e instala solo `dashboard/requirements.txt` (Streamlit busca primero el archivo de dependencias en la carpeta de la app), no el de la raíz con TensorFlow y MLflow.
 
 En local necesita la API en marcha, así que se arranca en dos terminales desde la raíz del repo:
