@@ -6,6 +6,8 @@ Clasificador que avisa de qué pacientes tienen un riesgo elevado de ictus a par
 
 **API en línea:** <https://ictus-api.onrender.com/docs> (desplegada en Render con el plan gratuito: si lleva un rato sin uso, la primera petición tarda 30-60 segundos en despertarla).
 
+**Interfaz en línea:** <https://re-proyecto-ictus.streamlit.app/> (formulario en Streamlit Community Cloud que llama a la API de Render; también se duerme si no se usa).
+
 **Presentación:** [docs/presentacion.pdf](docs/presentacion.pdf) (16 diapositivas: problema, datos, modelos, elección, validación cruzada, test, API y limitaciones).
 
 ## Objetivo
@@ -31,7 +33,8 @@ RE-proyecto-ictus/
 │   ├── app.py               # API FastAPI: /health y /predict
 │   └── base_datos.py        # guarda cada predicción (SQLAlchemy)
 ├── dashboard/
-│   └── app.py               # interfaz en Streamlit que llama a la API
+│   ├── app.py               # interfaz en Streamlit que llama a la API
+│   └── requirements.txt     # dependencias mínimas de la interfaz (Streamlit Cloud)
 ├── data/                    # el CSV va aquí (no se sube a Git)
 ├── docs/
 │   └── presentacion.pdf     # presentación del proyecto (#14)
@@ -186,7 +189,11 @@ La imagen solo lleva lo que usa la API (`src/`, `api/` y `modelos/`) y las depen
 
 ## Interfaz
 
-Un formulario en Streamlit para probar el modelo sin escribir JSON: se rellenan los datos del paciente y muestra si hay riesgo, la puntuación y el umbral. Necesita la API en marcha, así que se arranca en dos terminales desde la raíz del repo:
+Un formulario en Streamlit para probar el modelo sin escribir JSON: se rellenan los datos del paciente y muestra si hay riesgo, la puntuación y el umbral.
+
+Para probarla sin instalar nada, está desplegada en Streamlit Community Cloud: <https://re-proyecto-ictus.streamlit.app/>. Usa la API de Render, configurada con `API_URL` en los *Secrets* de la app, e instala solo `dashboard/requirements.txt` (Streamlit busca primero el archivo de dependencias en la carpeta de la app), no el de la raíz con TensorFlow y MLflow.
+
+En local necesita la API en marcha, así que se arranca en dos terminales desde la raíz del repo:
 
 ```bash
 uvicorn api.app:app --reload        # terminal 1: la API
