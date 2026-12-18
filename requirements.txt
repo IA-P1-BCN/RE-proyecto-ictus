@@ -21,6 +21,10 @@ joblib
 python-dotenv
 sqlalchemy
 
+# Interfaz (dashboard/app.py)
+streamlit
+requests
+
 # Tests
 pytest
 httpx

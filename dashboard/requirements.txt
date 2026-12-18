@@ -1,0 +1,5 @@
+# Solo lo que necesita la interfaz (para Streamlit Community Cloud)
+# La interfaz no carga el modelo: no hace falta scikit-learn ni pandas
+streamlit==1.68.0
+requests==2.34.2
+python-dotenv==1.2.4
